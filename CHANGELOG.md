@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
-
-### Breaking changes
+## v6.1.0 (2026-12-06)
 
 - `dump` raises `TomlRB::Error` for more than 100 nested tables and arrays,
-  and for cyclic values. (#219)
+  and for cyclic values. Before, up to 1,925 nested tables dumped on Ruby
+  3.4.1, and more levels raised `SystemStackError`. (#221)
+- The limit is a breaking change for values with more than 100 nested tables.
+  No realistic document has that many levels, so this release is not 7.0.0.
+- Documents with many basic strings parse about 10% faster. (#223)
 
 ## v6.0.0 (2026-09-28)
 
