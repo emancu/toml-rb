@@ -141,6 +141,7 @@ module TomlRB
           pairs = sorted_keys(obj).map do |key|
             val = obj[key]
             key = quote_key(key) unless bare_key? key
+            key, val = dotted_key(key, val) if val.is_a?(Hash) && val.size == 1
             "#{key} = #{to_toml(val)}"
           end
           "{" + pairs.join(", ") + "}"
@@ -170,6 +171,23 @@ module TomlRB
       yield
     ensure
       @depth -= 1
+    end
+
+    # Inside an inline table, write tables that have one key each as one dotted
+    # key, like {a.b.c = 1}. parse reads that as one level, so the chain adds
+    # no level to MAX_NESTING. The loop does not recurse, so it checks for
+    # cycles itself.
+    def dotted_key(key, val)
+      keys = [key]
+      seen = {}.compare_by_identity
+      while val.is_a?(Hash) && val.size == 1
+        raise Error, "Cannot dump cyclic values" if seen.key?(val)
+
+        seen[val] = true
+        key, val = val.first
+        keys << (bare_key?(key) ? key.to_s : quote_key(key))
+      end
+      [keys.join("."), val]
     end
 
     def bare_key?(key)
