@@ -261,6 +261,35 @@ class DumperTest < Minitest::Test
       TomlRB.dump({"k" => "café 😀"})
   end
 
+  def test_dump_converts_text_to_utf8
+    %w[ISO-8859-1 UTF-16LE].each do |encoding|
+      hash = {"é".encode(encoding) => "café".encode(encoding), "z" => "日本"}
+      dumped = TomlRB.dump(hash)
+
+      assert_equal %(z = "日本"\n"é" = "café"\n), dumped
+      assert_equal Encoding::UTF_8, dumped.encoding
+    end
+  end
+
+  def test_dump_ascii_key_in_utf16
+    assert_equal({"abc" => 1}, TomlRB.parse(TomlRB.dump("abc".encode("UTF-16LE") => 1)))
+  end
+
+  def test_dump_binary_string_with_utf8_bytes
+    assert_equal %(a = "é"\nb = "é"\n), TomlRB.dump("a" => "é", "b" => "é".b)
+  end
+
+  def test_dump_rejects_text_that_is_not_utf8
+    ["\xff", "\xff".b, String.new("\x81", encoding: "Windows-1252")].each do |text|
+      assert_raises(TomlRB::Error) { TomlRB.dump("a" => text) }
+      assert_raises(TomlRB::Error) { TomlRB.dump(text => 1) }
+    end
+  end
+
+  def test_dump_rejects_keys_that_are_equal_in_utf8
+    assert_raises(TomlRB::Error) { TomlRB.dump("é" => 1, "é".encode("ISO-8859-1") => 2) }
+  end
+
   def test_dump_quotes_key_containing_newline
     hash = {"a\nb" => 1}
     dumped = TomlRB.dump(hash)

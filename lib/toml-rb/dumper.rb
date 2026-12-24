@@ -62,7 +62,7 @@ module TomlRB
 
     def sorted_keys(hash)
       keys = hash.keys
-      raise Error, "Cannot dump keys with duplicate names: #{keys.inspect}" if keys.map(&:to_s).uniq!
+      raise Error, "Cannot dump keys with duplicate names: #{keys.inspect}" if keys.map { |key| utf8(key.to_s) }.uniq!
 
       begin
         keys.sort
@@ -173,7 +173,8 @@ module TomlRB
     end
 
     def bare_key?(key)
-      !!key.to_s.match(/\A[a-zA-Z0-9_-]+\z/)
+      key = key.to_s
+      key.ascii_only? && key.match?(/\A[a-zA-Z0-9_-]+\z/)
     end
 
     # Quote and escape a key as a TOML basic string.
@@ -185,11 +186,24 @@ module TomlRB
     # emits \a and \v, which are not TOML escapes, and \e, which is not a TOML 1.0
     # escape. Write ESC as \u001B to keep the output valid TOML 1.0.
     def escape_string(str)
-      escaped = str.gsub(/[\x00-\x1f\x7f"\\]/) do |char|
+      escaped = utf8(str).gsub(/[\x00-\x1f\x7f"\\]/) do |char|
         BASIC_ESCAPES[char] || format('\\u%04X', char.ord)
       end
 
       "\"#{escaped}\""
+    end
+
+    # A TOML document is always UTF-8. A binary string has no character encoding,
+    # so its bytes must already be valid UTF-8.
+    def utf8(str)
+      return str if str.encoding == Encoding::UTF_8 && str.valid_encoding?
+
+      text = (str.encoding == Encoding::BINARY) ? str.dup.force_encoding(Encoding::UTF_8) : str.encode(Encoding::UTF_8)
+      raise EncodingError unless text.valid_encoding?
+
+      text
+    rescue EncodingError
+      raise Error, "Cannot dump a string that is not valid UTF-8 (encoding: #{str.encoding})"
     end
 
     def sec_fraction(time)
