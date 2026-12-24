@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Inside an inline table, `dump` writes tables with one key each as one dotted
+  key, like `{a.b.c = 1}`. Before, it wrote `{a = {b = {c = 1}}}`, and a
+  dotted key with about 100 parts raised `TomlRB::Error`. (#222)
+
 ## v6.1.0 (2026-12-06)
 
 - `dump` raises `TomlRB::Error` for more than 100 nested tables and arrays,

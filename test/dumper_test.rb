@@ -23,6 +23,7 @@ class DumperTest < Minitest::Test
     array << array
     assert_raises(TomlRB::Error) { TomlRB.dump(hash) }
     assert_raises(TomlRB::Error) { TomlRB.dump("a" => array) }
+    assert_raises(TomlRB::Error) { TomlRB.dump("a" => [0, hash]) }
   end
 
   def test_dump_allows_shared_values
@@ -313,6 +314,22 @@ class DumperTest < Minitest::Test
     assert_equal hash, TomlRB.parse(TomlRB.dump(hash))
   end
 
+  def test_dump_dotted_keys_in_inline_tables
+    [
+      "x = [0, {a.b.c = 1}]\n",
+      "x = [0, {a.b = {c = 1, d = 2}, e = 3}]\n",
+      "x = [0, {a.b = {}}, {}]\n",
+      %(x = [0, {"a.b"."c d"."" = 1}]\n)
+    ].each do |toml|
+      assert_equal toml, TomlRB.dump(TomlRB.parse(toml))
+    end
+  end
+
+  def test_dump_long_dotted_key_in_inline_table
+    hash = TomlRB.parse("x = [0, {" + ("a." * 101) + "x = 1}]\n")
+    assert_equal hash, TomlRB.parse(TomlRB.dump(hash))
+  end
+
   def test_dump_regexp_with_interpolation_chars
     assert_equal({"r" => "/\#{x}/"}, TomlRB.parse(TomlRB.dump(r: Regexp.new("\#{x}"))))
   end
@@ -336,6 +353,10 @@ class DumperTest < Minitest::Test
     mixed = 1
     50.times { mixed = [0, {"a" => mixed}] }
     assert_dump_boundary({"a" => mixed}, {"a" => [mixed]})
+
+    dotted = 1
+    50.times { dotted = [0, {"a" => {"b" => dotted}}] }
+    assert_dump_boundary({"a" => dotted}, {"a" => [dotted]})
 
     table_value = 1
     99.times { table_value = [table_value] }
